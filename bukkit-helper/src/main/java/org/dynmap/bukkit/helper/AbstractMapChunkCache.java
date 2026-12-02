@@ -79,9 +79,6 @@ public abstract class AbstractMapChunkCache extends MapChunkCache {
     private static final BlockStep unstep[] = { BlockStep.X_MINUS, BlockStep.Y_MINUS, BlockStep.Z_MINUS,
         BlockStep.X_PLUS, BlockStep.Y_PLUS, BlockStep.Z_PLUS };
 
-    private static final BiomeMap[] biome_to_bmap;
-    private static final Biome[] biome_by_id;
-
     protected static final int getIndexInChunk(int cx, int cy, int cz) {
         return (cy << 8) | (cz << 4) | cx;
     }
@@ -240,7 +237,10 @@ public abstract class AbstractMapChunkCache extends MapChunkCache {
                         if(bb == null)
                             bm = BiomeMap.NULL;
                         else
-                            bm = biome_to_bmap[bb.ordinal()];
+                        {
+                            bm = BiomeMap.byBiomeResourceLocation(bb.getKey().toString());
+                            if (bm == null) bm = BiomeMap.NULL;
+                        }
                     }
                     biomemap[i][j] = bm;
                     int cnt = 0;
@@ -1124,31 +1124,4 @@ public abstract class AbstractMapChunkCache extends MapChunkCache {
         return w.loadChunk(x, z, false);
     }
     
-    public static Biome getBiomeByID(int id) {
-    	if ((id >= 0) && (id < biome_by_id.length)) {
-    		return biome_by_id[id];
-    	}
-    	return Biome.PLAINS;
-    }
-    
-    static {
-        Biome[] b = Biome.values();
-        BiomeMap[] bm = BiomeMap.values();
-        biome_to_bmap = new BiomeMap[1024];
-        biome_by_id = new Biome[1024];
-        Arrays.fill(biome_by_id,  Biome.PLAINS);
-        for(int i = 0; i < biome_to_bmap.length; i++) {
-            biome_to_bmap[i] = BiomeMap.NULL;
-        }
-        for (Biome b1 : b) {
-            String bs = b1.toString();
-            for (int j = 0; j < bm.length; j++) {
-                if (bm[j].toString().equals(bs)) {
-                    biome_to_bmap[b1.ordinal()] = bm[j];
-                    biome_by_id[j] = b1;
-                    break;
-                }
-            }
-        }
-    }
 }

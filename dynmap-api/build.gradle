@@ -8,10 +8,8 @@ eclipse {
 
 description = "dynmap-api"
 
-sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = compileJava.targetCompatibility = '1.8' // Need this here so eclipse task generates correctly.
-
 dependencies {
-    compileOnly group: 'org.bukkit', name: 'bukkit', version:'1.7.10-R0.1-SNAPSHOT'
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.273-stable'
     compileOnly project(":DynmapCoreAPI")
 }
 
@@ -23,7 +21,6 @@ shadowJar {
     dependencies {
         include(dependency(":DynmapCoreAPI"))
 	}
-    destinationDirectory = file '../target'
     archiveClassifier  = ''
 }
 

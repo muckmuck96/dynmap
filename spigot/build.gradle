@@ -9,17 +9,15 @@ eclipse {
 
 repositories {
     maven {
-        url 'https://jitpack.io'
+        url = 'https://jitpack.io'
     }
     maven {
-        url 'https://repo.codemc.org/repository/maven-releases/'
+        url = 'https://repo.codemc.org/repository/maven-releases/'
     }
 }
 
-sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = compileJava.targetCompatibility = '1.8' // Need this here so eclipse task generates correctly.
-
 dependencies {
-    implementation('org.bukkit:bukkit:1.10.2-R0.1-SNAPSHOT') { transitive = false }
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.273-stable'
     compileOnly('com.nijikokun.bukkit:Permissions:3.1.6')  { transitive = false }
     compileOnly('me.lucko.luckperms:luckperms-api:4.3')  { transitive = false }
     compileOnly('net.luckperms:api:5.0')  { transitive = false }
@@ -33,80 +31,10 @@ dependencies {
     compileOnly('org.anjocaido:EssentialsGroupManager:2.10.1')  { transitive = false }
     implementation group: 'org.bstats', name: 'bstats-bukkit', version: '3.0.2'
     compileOnly('com.googlecode.json-simple:json-simple:1.1.1') { transitive = false }
-    compileOnly('com.google.code.gson:gson:2.8.9') { transitive = false }
     implementation(project(':bukkit-helper')) {
         transitive = false
     }
-    implementation(project(':bukkit-helper-113-2')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-114-1')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-115')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-116')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-116-2')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-116-3')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-116-4')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-117')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-118')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-118-2')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-119')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-119-3')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-119-4')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-120')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-120-2')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-120-4')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-120-5')) {
-    	transitive = false
-    }
-    implementation(project(':bukkit-helper-121')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-121-3')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-121-4')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-121-5')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-121-6')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-121-10')) {
-        transitive = false
-    }
-    implementation(project(':bukkit-helper-121-11')) {
+    implementation(project(':bukkit-helper-paper')) {
         transitive = false
     }
 }
@@ -132,40 +60,41 @@ shadowJar {
         include(dependency(':dynmap-api'))
         include(dependency(":DynmapCore"))
         include(dependency(':bukkit-helper'))
-        include(dependency(':bukkit-helper-113-2'))
-        include(dependency(':bukkit-helper-114-1'))
-        include(dependency(':bukkit-helper-115'))
-        include(dependency(':bukkit-helper-116'))
-        include(dependency(':bukkit-helper-116-2'))
-        include(dependency(':bukkit-helper-116-3'))
-        include(dependency(':bukkit-helper-116-4'))
-        include(dependency(':bukkit-helper-117'))
-        include(dependency(':bukkit-helper-118'))
-        include(dependency(':bukkit-helper-118-2'))
-        include(dependency(':bukkit-helper-119'))
-        include(dependency(':bukkit-helper-119-3'))
-        include(dependency(':bukkit-helper-119-4'))
-        include(dependency(':bukkit-helper-120'))
-        include(dependency(':bukkit-helper-120-2'))
-        include(dependency(':bukkit-helper-120-4'))
-        include(dependency(':bukkit-helper-120-5'))
-        include(dependency(':bukkit-helper-121'))
-        include(dependency(':bukkit-helper-121-3'))
-        include(dependency(':bukkit-helper-121-4'))
-        include(dependency(':bukkit-helper-121-5'))
-        include(dependency(':bukkit-helper-121-6'))
-        include(dependency(':bukkit-helper-121-10'))
-        include(dependency(':bukkit-helper-121-11'))
+        include(dependency(':bukkit-helper-paper'))
     }
     relocate('org.bstats', 'org.dynmap.bstats')
-    destinationDirectory = file '../target'
     archiveBaseName = "Dynmap"
     archiveClassifier = 'spigot'
 }
 shadowJar.doLast {
     task ->
-        ant.checksum file: task.archivePath
+        def jarFile = task.archiveFile.get().asFile
+        def hasPluginYml = new java.util.zip.ZipFile(jarFile).withCloseable { it.getEntry('plugin.yml') != null }
+        if (!hasPluginYml) {
+            throw new GradleException("plugin.yml missing in ${jarFile}")
+        }
 }
+
+// Provide the plugin jar in target/ (as before) and in build/libs of the root project
+// Always re-run so the jars in target/ and build/libs/ are fresh after every build
+def copyPluginJarToTarget = tasks.register('copyPluginJarToTarget', Copy) {
+    from shadowJar
+    into "${rootDir}/target"
+    outputs.upToDateWhen { false }
+    doLast {
+        fileTree("${rootDir}/target") { include 'Dynmap-*.jar' }.each { it.setLastModified(System.currentTimeMillis()) }
+    }
+}
+def copyPluginJarToRootLibs = tasks.register('copyPluginJarToRootLibs', Copy) {
+    from shadowJar
+    into "${rootDir}/build/libs"
+    outputs.upToDateWhen { false }
+    doLast {
+        fileTree("${rootDir}/build/libs") { include 'Dynmap-*.jar' }.each { it.setLastModified(System.currentTimeMillis()) }
+    }
+}
+assemble.dependsOn(shadowJar, copyPluginJarToTarget, copyPluginJarToRootLibs)
+build.dependsOn(shadowJar, copyPluginJarToTarget, copyPluginJarToRootLibs)
 
 artifacts {
     archives shadowJar

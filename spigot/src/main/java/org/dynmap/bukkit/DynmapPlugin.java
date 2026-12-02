@@ -49,7 +49,10 @@ import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
-import org.bukkit.event.player.AsyncPlayerChatEvent;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.event.player.PlayerBedLeaveEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -210,7 +213,7 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
     private static class BlockToCheck {
         Location loc;
         int typeid;
-        byte data;
+        BlockData data;
         String trigger;
     };
     private LinkedList<BlockToCheck> blocks_to_check = null;
@@ -297,16 +300,10 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
             else
                 return null;
         }
-        private boolean noservername = false;
-        @Override
+            @Override
         public String getServerName() {
-        	try {
-        		if (!noservername)
-        			return getServer().getServerName();
-        	} catch (NoSuchMethodError x) {	// Missing in 1.14 spigot - no idea why removed...
-        		noservername = true;
-        	}
-    		return getServer().getMotd();
+            // Server#getServerName() no longer exists: use the MOTD (as before when missing)
+            return PlainTextComponentSerializer.plainText().serialize(getServer().motd());
         }
         private boolean isBanned(OfflinePlayer p) {
         	try {
@@ -332,7 +329,8 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
 
         @Override
         public String stripChatColor(String s) {
-            return ChatColor.stripColor(s);
+            if (s == null) return null;
+            return PlainTextComponentSerializer.plainText().serialize(LegacyComponentSerializer.legacySection().deserialize(s));
         }
         private Set<EventType> registered = new HashSet<EventType>();
         @Override
@@ -369,9 +367,9 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
                 case PLAYER_CHAT:
                     pm.registerEvents(new Listener() {
                         @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
-                        public void onPlayerChat(AsyncPlayerChatEvent evt) {
+                        public void onPlayerChat(AsyncChatEvent evt) {
                             final Player p = evt.getPlayer();
-                            final String msg = evt.getMessage();
+                            final String msg = PlainTextComponentSerializer.plainText().serialize(evt.message());
                             getServer().getScheduler().scheduleSyncDelayedTask(DynmapPlugin.this, new Runnable() {
                                 public void run() {
                                     DynmapPlayer dp = null;
@@ -683,7 +681,7 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
         @Override
         public String getDisplayName() {
             if(player != null)
-                return player.getDisplayName();
+                return LegacyComponentSerializer.legacySection().serialize(player.displayName());
             else
                 return offplayer.getName();
         }
@@ -732,7 +730,7 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
         @Override
         public int getArmorPoints() {
             if(player != null)
-                return (int) player.getAttribute(Attribute.GENERIC_ARMOR).getValue();
+                return (int) player.getAttribute(Attribute.ARMOR).getValue();
             else
                 return 0;
         }
@@ -818,7 +816,7 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
         @Override
         public void sendMessage(String msg) {
             if(sender != null)
-                sender.sendMessage(msg);
+                sender.sendMessage(LegacyComponentSerializer.legacySection().deserialize(msg));
         }
 
         @Override
@@ -1250,12 +1248,12 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
 
     @Override
     public final void postPlayerMessageToWeb(Player player, String message) {
-        core.postPlayerMessageToWeb(player.getName(), player.getDisplayName(), message);
+        core.postPlayerMessageToWeb(player.getName(), LegacyComponentSerializer.legacySection().serialize(player.displayName()), message);
     }
 
     @Override
     public void postPlayerJoinQuitToWeb(Player player, boolean isjoin) {
-        core.postPlayerJoinQuitToWeb(player.getName(), player.getDisplayName(), isjoin);
+        core.postPlayerJoinQuitToWeb(player.getName(), LegacyComponentSerializer.legacySection().serialize(player.displayName()), isjoin);
     }
 
     @Override
@@ -1302,7 +1300,7 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
                 /* Avoid stationary and moving water churn */
                 if(bt == 9) bt = 8;
                 if(btt.typeid == 9) btt.typeid = 8;
-                if((bt != btt.typeid) || (btt.data != w.getBlockAt(loc).getData())) {
+                if((bt != btt.typeid) || (!w.getBlockAt(loc).getBlockData().equals(btt.data))) {
                     String wn = getWorld(w).getName();
                     invalidateSnapshot(wn, loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());                    	
                     mapManager.touch(wn, loc.getBlockX(), loc.getBlockY(), loc.getBlockZ(), btt.trigger);
@@ -1326,7 +1324,7 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
         BlockToCheck btt = new BlockToCheck();
         btt.loc = b.getLocation();
         btt.typeid = getBlockIdFromBlock(b);
-        btt.data = b.getData();
+        btt.data = b.getBlockData();
         btt.trigger = trigger;
         blocks_to_check_accum.add(btt); /* Add to accumulator */
         btth.startIfNeeded();
@@ -1448,9 +1446,7 @@ public class DynmapPlugin extends JavaPlugin implements DynmapAPI {
                     Material m = b.getType();
                     if(m == null) return;
                     switch(m) {
-                        case STATIONARY_WATER:
                         case WATER:
-                        case STATIONARY_LAVA:
                         case LAVA:
                         case GRAVEL:
                         case SAND:

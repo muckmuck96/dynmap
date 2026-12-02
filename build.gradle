@@ -1,19 +1,5 @@
-// Workaround for Shadow not supporting Java 19 classes.
-// Remove this once Shadow updates.
-// See: https://github.com/johnrengelman/shadow/pull/770
-// See: https://discord.com/channels/722722769950998560/793019909055578113/978939925061857315
-buildscript {
-    configurations.all {
-        resolutionStrategy {
-            force("org.ow2.asm:asm:9.5")
-            force("org.ow2.asm:asm-commons:9.5")
-        }
-    }
-}
-
 plugins {
-    //id  "com.github.johnrengelman.shadow" version "7.1.0"
-    id  "io.github.goooler.shadow" version "8.1.7"
+    id  "com.gradleup.shadow" version "9.2.2"
     id  'java'
     id  'maven-publish'
 }
@@ -29,13 +15,11 @@ eclipse {
 allprojects  {
   repositories {
      mavenLocal()
-     maven { url 'https://libraries.minecraft.net/' }
-     maven { url "https://oss.sonatype.org/content/repositories/releases" }
-     maven { url "https://oss.sonatype.org/content/repositories/snapshots" }
-     maven { url "https://repo.mikeprimm.com" }
-     maven { url "https://repo.maven.apache.org/maven2" }
-     maven { url "https://hub.spigotmc.org/nexus/content/repositories/snapshots/" }
-     maven { url "https://repo.codemc.org/repository/maven-public/" }
+     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+     maven { url = 'https://libraries.minecraft.net/' }
+     maven { url = "https://repo.mikeprimm.com" }
+     maven { url = "https://repo.maven.apache.org/maven2" }
+     maven { url = "https://repo.codemc.org/repository/maven-public/" }
   }
 
   apply plugin: 'java'
@@ -53,14 +37,17 @@ ext {
 }
 
 subprojects {  
-  apply plugin: "io.github.goooler.shadow"
+  apply plugin: "com.gradleup.shadow"
   apply plugin: 'java'
   apply plugin: 'maven-publish'
 
-  sourceCompatibility = 1.8
-  targetCompatibility = 1.8
-  tasks.withType(JavaCompile) {
+  java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+  }
+  tasks.withType(JavaCompile).configureEach {
   	options.encoding = 'UTF-8'
+  	options.release = 25
   }
 }
 
@@ -68,5 +55,9 @@ clean {
   delete "target" 
 }
 
-task setupCIWorkspace {
+// The root project has no sources: do not produce empty jars
+jar.enabled = false
+shadowJar.enabled = false
+
+tasks.register('setupCIWorkspace') {
 }

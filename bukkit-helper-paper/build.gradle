@@ -1,0 +1,16 @@
+apply plugin: 'eclipse'
+
+eclipse {
+    project {
+        name = "Dynmap(Paper-26.3)"
+    }
+}
+
+description = 'bukkit-helper-paper'
+
+dependencies {
+  implementation project(':bukkit-helper')
+  implementation project(':dynmap-api')
+  implementation project(path: ':DynmapCore', configuration: 'shadow')
+  compileOnly 'io.papermc.paper:paper-api:26.3.build.273-stable'
+}
