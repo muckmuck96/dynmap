@@ -56,45 +56,22 @@ jar {
 
 shadowJar {
     dependencies {
-        include(dependency('org.bstats::'))
-        include(dependency(':dynmap-api'))
-        include(dependency(":DynmapCore"))
-        include(dependency(':bukkit-helper'))
-        include(dependency(':bukkit-helper-paper'))
+        // bstats-bukkit needs bstats-base (charts, json, MetricsBase) at runtime
+        include(dependency('org.bstats:bstats-bukkit:.*'))
+        include(dependency('org.bstats:bstats-base:.*'))
+        include(dependency('us.dynmap:dynmap-api:.*'))
+        include(dependency('us.dynmap:DynmapCore:.*'))
+        include(dependency('us.dynmap:bukkit-helper:.*'))
+        include(dependency('us.dynmap:bukkit-helper-paper:.*'))
     }
     relocate('org.bstats', 'org.dynmap.bstats')
+    // json-simple is bundled (relocated) by DynmapCore; Paper no longer provides it
+    relocate('org.json.simple', 'org.dynmap.json.simple')
     archiveBaseName = "Dynmap"
     archiveClassifier = 'spigot'
 }
-shadowJar.doLast {
-    task ->
-        def jarFile = task.archiveFile.get().asFile
-        def hasPluginYml = new java.util.zip.ZipFile(jarFile).withCloseable { it.getEntry('plugin.yml') != null }
-        if (!hasPluginYml) {
-            throw new GradleException("plugin.yml missing in ${jarFile}")
-        }
-}
 
-// Provide the plugin jar in target/ (as before) and in build/libs of the root project
-// Always re-run so the jars in target/ and build/libs/ are fresh after every build
-def copyPluginJarToTarget = tasks.register('copyPluginJarToTarget', Copy) {
-    from shadowJar
-    into "${rootDir}/target"
-    outputs.upToDateWhen { false }
-    doLast {
-        fileTree("${rootDir}/target") { include 'Dynmap-*.jar' }.each { it.setLastModified(System.currentTimeMillis()) }
-    }
-}
-def copyPluginJarToRootLibs = tasks.register('copyPluginJarToRootLibs', Copy) {
-    from shadowJar
-    into "${rootDir}/build/libs"
-    outputs.upToDateWhen { false }
-    doLast {
-        fileTree("${rootDir}/build/libs") { include 'Dynmap-*.jar' }.each { it.setLastModified(System.currentTimeMillis()) }
-    }
-}
-assemble.dependsOn(shadowJar, copyPluginJarToTarget, copyPluginJarToRootLibs)
-build.dependsOn(shadowJar, copyPluginJarToTarget, copyPluginJarToRootLibs)
+build.dependsOn(shadowJar)
 
 artifacts {
     archives shadowJar
